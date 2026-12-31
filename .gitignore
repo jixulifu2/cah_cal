@@ -1,5 +1,6 @@
 # Buildozer & Python 临时产物
 .buildozer/
+buildozer.log
 bin/
 __pycache__/
 *.py[cod]
