@@ -16,7 +16,7 @@ source.exclude_dirs = tests,bin,venv,.venv,.git,.github,__pycache__
 # 应用版本号
 version = 1.1
 
-# Python 与 Kivy 依赖（不硬编码旧小版本号，自动匹配 python-for-android 官方配方的 Kivy 2.3.1+ 及补丁）
+# Python 与 Kivy 依赖（自动匹配 python-for-android 官方配方的 Kivy 2.3.1+ 及补丁）
 requirements = python3,kivy
 
 # 屏幕方向：portrait 竖屏
@@ -25,15 +25,14 @@ orientation = portrait
 # 是否全屏（0 为保留手机顶部状态栏）
 fullscreen = 0
 
-# Android SDK / NDK 版本留空由最新版 Buildozer 自动采用与当前 p4a 匹配的官方默认配置 (API 36 / MinAPI 24 / NDK 28c)
-# android.api = 36
-# android.minapi = 24
-# android.ndk = 28c
-
-# 自动同意 Android SDK 协议（GitHub Actions 无人值守打包必填）
+# 明确对齐 p4a master 与 Gradle 8.11 的官方推荐版本，并由 CI 预装好稳定版 build-tools;36.0.0
+android.api = 36
+android.minapi = 24
+android.ndk = 28c
+android.skip_update = True
 android.accept_sdk_license = True
 
-# 目标 CPU 架构（主流 64 位安卓手机全覆盖；如需兼容十年前 32 位老旧安卓设备可改为 arm64-v8a, armeabi-v7a）
+# 目标 CPU 架构（主流 64 位安卓手机全覆盖）
 android.archs = arm64-v8a
 
 # 允许系统备份
