@@ -32,6 +32,9 @@ android.ndk = 28c
 android.skip_update = True
 android.accept_sdk_license = True
 
+# 使用 CI 中预打了 Android wheel 平台标签补丁的 p4a 源码目录
+p4a.source_dir = /tmp/p4a-patched
+
 # 目标 CPU 架构（主流 64 位安卓手机全覆盖）
 android.archs = arm64-v8a
 

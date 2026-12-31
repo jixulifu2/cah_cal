@@ -79,7 +79,6 @@ jobs:
             rm -rf /tmp/cmdtools.zip /tmp/cmdtools_extract
           fi
 
-          # 创建兼容 Buildozer 旧路径 (tools/bin/sdkmanager) 的转发脚本
           cat > "$SDK_DIR/tools/bin/sdkmanager" << 'EOF'
           #!/usr/bin/env bash
           exec "$(dirname "$0")/../../cmdline-tools/latest/bin/sdkmanager" "$@"
@@ -87,27 +86,42 @@ jobs:
           chmod +x "$SDK_DIR/tools/bin/sdkmanager"
           "$SDK_DIR/tools/bin/sdkmanager" --sdk_root="$SDK_DIR" --version
 
-          # 自动同意全部 SDK 协议并安装稳定版 build-tools;36.0.0（避开 Buildozer 解析 38.0.0-rc2 丢横杠的 Bug）
           set +o pipefail
           yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses > /dev/null
           set -o pipefail
           "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
             "platform-tools" "build-tools;36.0.0" "platforms;android-36"
 
-          # 确认 aidl 已就位且可正常执行
           ls -lh "$SDK_DIR/build-tools/36.0.0/aidl"
-          set +e
-          "$SDK_DIR/build-tools/36.0.0/aidl" >/dev/null 2>&1
-          AIDL_RC=$?
-          set -e
-          echo "Aidl check return code: ${AIDL_RC} (expected 1)"
 
-      - name: 9. 安装最新版 Buildozer 与 p4a 编译依赖
+      - name: 9. 安装最新版 Buildozer 并修补 p4a Android Wheel 安装参数 Bug
         run: |
           pip install --upgrade pip "wheel~=0.43.0" setuptools "Cython<3.0" \
             meson ninja build toml packaging jinja2 "sh>=2,<3.0" appdirs colorama
           pip install git+https://github.com/kivy/buildozer.git@master
           buildozer --version
+
+          rm -rf /tmp/p4a-patched
+          git clone --depth 1 --branch master https://github.com/kivy/python-for-android.git /tmp/p4a-patched
+          python - << 'PYEOF'
+          import py_compile
+          p = "/tmp/p4a-patched/pythonforandroid/build.py"
+          with open(p, "r", encoding="utf-8") as f:
+              src = f.read()
+          old_line = "\"install -v --target '{0}' --no-deps -r requirements.txt\""
+          new_line = (
+              "\"install -v --only-binary=:all: \" + "
+              "\" \".join(\"--platform=\" + t for t in PyProjectRecipe.get_wheel_platform_tags(arch.arch, ctx)) + "
+              "\" --python-version \" + str(ctx.python_recipe.version) + "
+              "\" --target '{0}' --no-deps -r requirements.txt\""
+          )
+          assert src.count(old_line) == 1, f"Expected 1 match in p4a build.py, got {src.count(old_line)}"
+          src = src.replace(old_line, new_line, 1)
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(src)
+          py_compile.compile(p, doraise=True)
+          print("Patched p4a build.py successfully!")
+          PYEOF
 
       - name: 10. 执行 Buildozer 编译 APK（防日志截断 + 失败自动打印末尾错误）
         run: |
