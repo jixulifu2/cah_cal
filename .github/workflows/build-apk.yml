@@ -1,0 +1,83 @@
+name: Build Android APK
+
+on:
+  # 代码推送到 main 或 master 分支时自动触发打包
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  # 支持在 GitHub 网页 Actions 页面手动点击 "Run workflow" 触发打包
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-24.04
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      PYTHONUTF8: "1"
+
+    steps:
+      - name: 1. 检出仓库代码
+        uses: actions/checkout@v4
+
+      - name: 2. 配置 Python 3.10 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: 3. 配置 Java JDK 17 环境
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 4. 安装编译所需系统依赖与开源中文字体
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 \
+            cmake libffi-dev libssl-dev automake autopoint gettext \
+            build-essential ccache libltdl-dev fonts-wqy-microhei
+
+      - name: 5. 提取内置中文字体 (font.ttf) 防止安卓中文乱码
+        run: |
+          python -m pip install --upgrade pip fonttools
+          if [ ! -f "font.ttf" ]; then
+            python -c "from fontTools.ttLib import TTCollection; TTCollection('/usr/share/fonts/truetype/wqy/wqy-microhei.ttc')[0].save('font.ttf')"
+          fi
+          ls -lh font.ttf
+
+      - name: 6. 缓存 Android SDK / NDK（加速后续打包）
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildozer
+          key: ${{ runner.os }}-buildozer-sdk-ndk25b-api33
+          restore-keys: |
+            ${{ runner.os }}-buildozer-sdk-
+
+      - name: 7. 安装 Buildozer 与 Cython
+        run: |
+          pip install "setuptools<70" wheel "cython==0.29.36" "buildozer==1.5.0"
+
+      - name: 8. 执行 Buildozer 编译 APK
+        run: |
+          yes | buildozer -v android debug
+          ls -lh bin/
+
+      - name: 9. 上传 APK 产物供下载
+        uses: actions/upload-artifact@v4
+        with:
+          name: CAH-Calculator-Android-APK
+          path: bin/*.apk
+          if-no-files-found: error
+
+      - name: 10. 若推送了版本标签 (v*) 则自动发布到 Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bin/*.apk
+          generate_release_notes: true

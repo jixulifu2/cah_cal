@@ -1,0 +1,10 @@
+# Buildozer & Python 临时产物
+.buildozer/
+bin/
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# CI 自动提取的字体文件（如自行放入自定义 font.ttf 请删掉下一行）
+font.ttf
